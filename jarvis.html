@@ -50,6 +50,7 @@ textarea{width:100%;resize:none;border:0;outline:0;background:none;color:inherit
 <select id="mode" aria-label="Mode"><option value="chat">Chat</option><option value="code">Code</option><option value="image">Make image</option></select>
 <button id="hard" aria-pressed="false">Think harder</button>
 <button id="speak" aria-pressed="false">Speak</button>
+<select id="voice" aria-label="Voice" style="max-width:170px" hidden></select>
 <button id="chip" title="Remove picture" hidden></button>
 <button id="send" aria-label="Send">↑</button>
 </div>
@@ -138,8 +139,23 @@ async function chat(text, out) {
     button.onclick = () => navigator.clipboard.writeText(code);
     out.append(button);
   }
-  if (on("speak")) speechSynthesis.speak(new SpeechSynthesisUtterance(answer.replace(/```[\s\S]*?```/g, "Code is on screen.")));
+  if (on("speak")) say(answer.replace(/```[\s\S]*?```/g, "Code is on screen."));
 }
+
+function say(text) {
+  const speech = new SpeechSynthesisUtterance(text);
+  speech.voice = speechSynthesis.getVoices().find((v) => v.name === $("voice").value) || null;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(speech);
+}
+function listVoices() {
+  let saved = ""; try { saved = localStorage.getItem("voice") || ""; } catch {}
+  const voices = speechSynthesis.getVoices().filter((v) => v.lang.startsWith("en"));
+  $("voice").replaceChildren(...voices.map((v) => new Option(v.name + " (" + v.lang + ")", v.name, false, v.name === saved)));
+}
+speechSynthesis.onvoiceschanged = listVoices;
+listVoices();
+$("voice").onchange = () => { try { localStorage.setItem("voice", $("voice").value); } catch {} say("Hello, I am Jarvis."); };
 
 async function send() {
   const text = box.value.trim();
@@ -166,7 +182,7 @@ function clearPicture() { $("pic").value = ""; $("chip").hidden = true; }
 $("attach").onclick = () => $("pic").click();
 $("chip").onclick = clearPicture;
 $("pic").onchange = () => { const file = $("pic").files[0]; $("chip").hidden = !file; if (file) $("chip").textContent = file.name.slice(0, 18) + " ✕"; };
-for (const id of ["hard", "speak"]) $(id).onclick = () => { $(id).setAttribute("aria-pressed", !on(id)); if (!on("speak")) speechSynthesis.cancel(); };
+for (const id of ["hard", "speak"]) $(id).onclick = () => { $(id).setAttribute("aria-pressed", !on(id)); if (!on("speak")) speechSynthesis.cancel(); $("voice").hidden = !on("speak"); };
 $("new").onclick = () => { if (busy) return; history = []; save("chat", history); $("log").textContent = ""; $("hello").hidden = false; clearPicture(); };
 $("send").onclick = send;
 box.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } };
